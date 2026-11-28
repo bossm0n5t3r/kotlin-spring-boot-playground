@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: security-authorization-server
+
+server:
+  port: 9001
