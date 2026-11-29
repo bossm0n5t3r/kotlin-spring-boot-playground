@@ -1,6 +1,10 @@
 spring:
   application:
     name: security-authorization-server
+  security:
+    oauth2:
+      authorizationserver:
+        issuer: http://localhost:9001
 
 server:
   port: 9001
