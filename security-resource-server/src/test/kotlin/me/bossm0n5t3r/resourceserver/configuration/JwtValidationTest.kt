@@ -24,8 +24,8 @@ class JwtValidationTest {
         mockMvc.get("/api/me") { header("Authorization", "Bearer $token") }
 
     @Test
-    fun get_returns_404_instead_of_401_if_audience_matches() {
-        getWithToken(authorizationServer.accessToken()).andExpect { status { isNotFound() } }
+    fun get_returns_200_if_audience_matches() {
+        getWithToken(authorizationServer.accessToken()).andExpect { status { isOk() } }
     }
 
     @Test
