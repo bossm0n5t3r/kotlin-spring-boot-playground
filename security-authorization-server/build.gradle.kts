@@ -23,6 +23,7 @@ dependencies {
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.starter.webmvc.test)
     testImplementation(libs.spring.boot.starter.security.oauth2.authorization.server.test)
+    testImplementation(libs.mockk)
     testImplementation(libs.kotlin.test.junit5)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
@@ -31,6 +32,10 @@ kotlin {
     compilerOptions { freeCompilerArgs.addAll("-Xjsr305=strict", "-Xemit-jvm-type-annotations") }
 }
 
-tasks.withType<Test> { useJUnitPlatform() }
+tasks.withType<Test> {
+    useJUnitPlatform()
+    // mockkStatic(Instant::class) needs reflective access to java.time internals.
+    jvmArgs("--add-opens", "java.base/java.time=ALL-UNNAMED")
+}
 
 ktfmt { kotlinLangStyle() }

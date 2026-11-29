@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
@@ -71,13 +72,13 @@ class AuthorizationServerMetadataTest {
         method: String,
     ) {
         val metadata = mockMvc.get("/.well-known/oauth-authorization-server").andReturn().response
-        val path = URI(JsonPath.read<String>(metadata.contentAsString, "$.$metadataKey")).path
+        val path = URI(JsonPath.read(metadata.contentAsString, "$.$metadataKey")).path
 
         val response =
             mockMvc.perform(request(HttpMethod.valueOf(method), path)).andReturn().response
 
         assertNull(response.redirectedUrl)
-        assertNotEquals(404, response.status)
+        assertNotEquals(HttpStatus.NOT_FOUND.value(), response.status)
     }
 
     @ParameterizedTest
