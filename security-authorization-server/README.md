@@ -35,6 +35,7 @@ Issuer는 `http://localhost:9001`입니다. `localhost`와 `127.0.0.1`은 서로
 | `client_id`  | `playground-rest-client`                              | yaml      |
 | Redirect URI | `http://127.0.0.1:8080/callback` (정확히 일치해야 함) | yaml      |
 | Scope        | `projects:read`, `projects:write`, `projects:delete`  | yaml      |
+| Audience     | `http://localhost:8081` (REST Resource Server)        | yaml      |
 | Client 인증  | `none` (Public Client, Client Secret 없음)            | 코드      |
 | Grant type   | `authorization_code`                                  | 코드      |
 | PKCE         | 필수 (S256)                                           | 코드      |
@@ -74,7 +75,8 @@ Issuer는 `http://localhost:9001`입니다. `localhost`와 `127.0.0.1`은 서로
 {
   "iss": "http://localhost:9001",
   "sub": "alice",
-  "aud": "playground-rest-client",
+  "aud": "http://localhost:8081",
+  "client_id": "playground-rest-client",
   "scope": [
     "projects:read"
   ],
@@ -184,7 +186,7 @@ Linux `xdg-open`). Scope를 생략하면 `projects:read`만 요청합니다.
 
 ## 제한사항
 
-- `aud`는 아직 `client_id`입니다. REST/MCP 전용 Audience는 Resource Server와 MCP 서버를 붙이는 단계에서 다룹니다. `client_id` claim도 기본 발급 토큰에는 없습니다.
+- `aud`는 토큰 발급 마지막 단계에서 Client 등록 값 하나로 덮어씁니다. 따라서 `resource` 파라미터로는 `aud`를 바꿀 수 없습니다. MCP 전용 Audience와 `resource` 검증은 MCP 서버를 붙이는 단계에서 다룹니다.
 - Metadata는 등록된 Client와 관계없이 프레임워크가 지원하는 기능을 광고합니다. `grant_types_supported`에 `client_credentials`, `refresh_token`,
   token exchange가 포함되고, `token_endpoint_auth_methods_supported`에는 Public Client가 쓰는 `none`이 없습니다.
 - OIDC(ID Token, UserInfo, `/.well-known/openid-configuration`)는 켜지 않았습니다.

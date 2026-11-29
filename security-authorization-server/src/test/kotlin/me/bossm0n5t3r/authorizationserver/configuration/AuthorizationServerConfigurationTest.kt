@@ -12,13 +12,14 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 private const val CLIENT_ID = "test-rest-client"
 private const val REDIRECT_URI = "http://127.0.0.1:8080/test-callback"
 private val SCOPES = setOf("projects:read", "projects:write")
+private const val AUDIENCE = "http://localhost:18081"
 
 class AuthorizationServerConfigurationTest {
     private val repository =
         AuthorizationServerConfiguration()
             .registeredClientRepository(
                 ClientProperties(
-                    rest = ClientProperties.Registration(CLIENT_ID, REDIRECT_URI, SCOPES),
+                    rest = ClientProperties.Registration(CLIENT_ID, REDIRECT_URI, SCOPES, AUDIENCE),
                 ),
             )
 
@@ -56,6 +57,14 @@ class AuthorizationServerConfigurationTest {
     @Test
     fun registeredClientRepository_registers_configured_scopes() {
         assertEquals(SCOPES, restClient().scopes)
+    }
+
+    @Test
+    fun registeredClientRepository_registers_configured_access_token_audience() {
+        assertEquals(
+            AUDIENCE,
+            restClient().clientSettings.getSetting<String>(ACCESS_TOKEN_AUDIENCE_SETTING),
+        )
     }
 
     @Test

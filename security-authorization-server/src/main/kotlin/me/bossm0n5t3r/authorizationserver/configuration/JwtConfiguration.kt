@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer
 
@@ -32,11 +33,26 @@ class JwtConfiguration {
     fun jwtDecoder(jwkSource: JWKSource<SecurityContext>): JwtDecoder =
         NimbusJwtDecoder.withJwkSource(jwkSource).jwsAlgorithm(JWT_SIGNATURE_ALGORITHM).build()
 
-    /** The JWT generator signs with RS256 by default, which the EC key cannot do. */
+    /**
+     * The only JWT customizer: the authorization server ignores all of them if more than one bean
+     * is registered.
+     */
     @Bean
-    fun jwtSignatureAlgorithmCustomizer(): OAuth2TokenCustomizer<JwtEncodingContext> =
+    fun jwtTokenCustomizer(): OAuth2TokenCustomizer<JwtEncodingContext> =
         OAuth2TokenCustomizer { context ->
+            // The JWT generator signs with RS256 by default, which the EC key cannot do.
             context.jwsHeader.algorithm(JWT_SIGNATURE_ALGORITHM)
+            if (context.tokenType == OAuth2TokenType.ACCESS_TOKEN) {
+                val client = context.registeredClient
+                val audience =
+                    checkNotNull(
+                        client.clientSettings.getSetting<String>(ACCESS_TOKEN_AUDIENCE_SETTING),
+                    ) {
+                        "Client ${client.clientId} has no access token audience"
+                    }
+                // Replaces the default audience, which is the client_id.
+                context.claims.audience(listOf(audience)).claim("client_id", client.clientId)
+            }
         }
 
     private fun generateEcKey(): ECKey =

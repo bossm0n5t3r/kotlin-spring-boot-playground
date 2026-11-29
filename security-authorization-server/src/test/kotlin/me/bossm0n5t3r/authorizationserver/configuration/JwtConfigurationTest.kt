@@ -17,14 +17,21 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 import org.junit.jupiter.api.Test
+import org.springframework.security.oauth2.core.AuthorizationGrantType
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
 import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.JwsHeader
 import org.springframework.security.oauth2.jwt.JwtClaimsSet
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder
+import org.springframework.security.oauth2.server.authorization.OAuth2TokenType
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient
+import org.springframework.security.oauth2.server.authorization.settings.ClientSettings
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext
 
 class JwtConfigurationTest {
@@ -49,6 +56,31 @@ class JwtConfigurationTest {
         NimbusJwtEncoder(jwkSource)
             .encode(JwtEncoderParameters.from(JwsHeader.with(algorithm).build(), claims()))
             .tokenValue
+
+    private fun registeredClient(audience: String?): RegisteredClient =
+        RegisteredClient.withId(Uuid.random().toHexDashString())
+            .clientId("test-rest-client")
+            .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
+            .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+            .redirectUri("http://127.0.0.1:8080/test-callback")
+            .clientSettings(
+                ClientSettings.builder()
+                    .apply { audience?.let { setting(ACCESS_TOKEN_AUDIENCE_SETTING, it) } }
+                    .build(),
+            )
+            .build()
+
+    private fun encodingContext(
+        tokenType: OAuth2TokenType,
+        audience: String? = "http://localhost:18081",
+    ): JwtEncodingContext =
+        JwtEncodingContext.with(
+                JwsHeader.with(SignatureAlgorithm.RS256),
+                JwtClaimsSet.builder().audience(listOf("test-rest-client")),
+            )
+            .registeredClient(registeredClient(audience))
+            .tokenType(tokenType)
+            .build()
 
     @Test
     fun jwkSource_returns_single_ec_p256_signing_key() {
@@ -96,16 +128,42 @@ class JwtConfigurationTest {
     }
 
     @Test
-    fun jwtSignatureAlgorithmCustomizer_sets_es256_header() {
-        val context =
-            JwtEncodingContext.with(
-                    JwsHeader.with(SignatureAlgorithm.RS256),
-                    JwtClaimsSet.builder(),
-                )
-                .build()
+    fun jwtTokenCustomizer_sets_es256_header() {
+        val context = encodingContext(OAuth2TokenType.ACCESS_TOKEN)
 
-        configuration.jwtSignatureAlgorithmCustomizer().customize(context)
+        configuration.jwtTokenCustomizer().customize(context)
 
         assertEquals(SignatureAlgorithm.ES256, context.jwsHeader.build().algorithm)
+    }
+
+    @Test
+    fun jwtTokenCustomizer_replaces_access_token_audience_with_client_setting() {
+        val context = encodingContext(OAuth2TokenType.ACCESS_TOKEN)
+
+        configuration.jwtTokenCustomizer().customize(context)
+
+        val claims = context.claims.build()
+        assertEquals(listOf("http://localhost:18081"), claims.audience)
+        assertEquals("test-rest-client", claims.getClaim<String>("client_id"))
+    }
+
+    @Test
+    fun jwtTokenCustomizer_keeps_claims_if_token_is_not_access_token() {
+        val context = encodingContext(OAuth2TokenType.REFRESH_TOKEN)
+
+        configuration.jwtTokenCustomizer().customize(context)
+
+        val claims = context.claims.build()
+        assertEquals(listOf("test-rest-client"), claims.audience)
+        assertNull(claims.getClaim<String>("client_id"))
+    }
+
+    @Test
+    fun jwtTokenCustomizer_throws_IllegalStateException_if_client_has_no_audience() {
+        val context = encodingContext(OAuth2TokenType.ACCESS_TOKEN, audience = null)
+
+        assertFailsWith<IllegalStateException> {
+            configuration.jwtTokenCustomizer().customize(context)
+        }
     }
 }

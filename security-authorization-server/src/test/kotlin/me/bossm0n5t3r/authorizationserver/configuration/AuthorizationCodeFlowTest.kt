@@ -167,7 +167,8 @@ class AuthorizationCodeFlowTest {
         assertEquals("ES256", jwt.headers["alg"])
         assertEquals(ISSUER, jwt.issuer.toString())
         assertEquals(USERNAME, jwt.subject)
-        assertEquals(listOf(clientId), jwt.audience)
+        assertEquals(listOf(clientProperties.rest.audience), jwt.audience)
+        assertEquals(clientId, jwt.getClaimAsString("client_id"))
         assertEquals(listOf(SCOPE), jwt.getClaimAsStringList("scope"))
         assertTrue(assertNotNull(jwt.expiresAt).isAfter(Instant.now()))
     }

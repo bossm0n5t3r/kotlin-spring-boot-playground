@@ -21,3 +21,4 @@ playground:
         - projects:read
         - projects:write
         - projects:delete
+      audience: http://localhost:8081

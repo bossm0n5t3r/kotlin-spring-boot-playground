@@ -14,6 +14,9 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings
 
+/** Client setting holding the only `aud` value issued in that client's access tokens. */
+const val ACCESS_TOKEN_AUDIENCE_SETTING = "playground.access-token-audience"
+
 @Configuration
 class AuthorizationServerConfiguration {
     /** Public client without a secret: it must prove possession of the code with S256 PKCE. */
@@ -31,6 +34,7 @@ class AuthorizationServerConfiguration {
                     ClientSettings.builder()
                         .requireProofKey(true)
                         .requireAuthorizationConsent(true)
+                        .setting(ACCESS_TOKEN_AUDIENCE_SETTING, rest.audience)
                         .build(),
                 )
                 .build()

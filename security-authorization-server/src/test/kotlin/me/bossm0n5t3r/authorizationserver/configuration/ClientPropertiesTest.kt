@@ -13,7 +13,11 @@ class ClientPropertiesTest {
         clientId: String = "test-rest-client",
         redirectUri: String = "http://127.0.0.1:8080/test-callback",
         scopes: Set<String> = setOf("projects:read"),
-    ) = ClientProperties(rest = ClientProperties.Registration(clientId, redirectUri, scopes))
+        audience: String = "http://localhost:18081",
+    ) =
+        ClientProperties(
+            rest = ClientProperties.Registration(clientId, redirectUri, scopes, audience),
+        )
 
     @ParameterizedTest
     @ValueSource(strings = ["", " "])
@@ -39,6 +43,12 @@ class ClientPropertiesTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["", " "])
+    fun init_throws_IllegalArgumentException_if_audience_is_blank(audience: String) {
+        assertFailsWith<IllegalArgumentException> { properties(audience = audience) }
+    }
+
     @Test
     fun init_throws_IllegalArgumentException_with_property_key_in_message() {
         val exception = assertFailsWith<IllegalArgumentException> { properties(clientId = "") }
@@ -58,6 +68,7 @@ class ClientPropertiesBindingTest {
                 clientId = "playground-rest-client",
                 redirectUri = "http://127.0.0.1:8080/callback",
                 scopes = setOf("projects:read", "projects:write", "projects:delete"),
+                audience = "http://localhost:8081",
             ),
             properties.rest,
         )
