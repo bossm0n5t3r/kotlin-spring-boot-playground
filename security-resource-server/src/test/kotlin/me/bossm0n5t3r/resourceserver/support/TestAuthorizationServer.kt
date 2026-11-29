@@ -47,7 +47,10 @@ class TestAuthorizationServer : AutoCloseable {
 
     private val encoder = NimbusJwtEncoder(ImmutableJWKSet(JWKSet(signingKey)))
 
-    fun accessToken(audience: List<String>? = listOf(REST_AUDIENCE)): String {
+    fun accessToken(
+        audience: List<String>? = listOf(REST_AUDIENCE),
+        scopes: List<String> = listOf("projects:read"),
+    ): String {
         val now = Instant.now()
         val claims =
             JwtClaimsSet.builder()
@@ -57,7 +60,7 @@ class TestAuthorizationServer : AutoCloseable {
                 .notBefore(now)
                 .expiresAt(now.plusSeconds(300))
                 .claim("client_id", "playground-rest-client")
-                .claim("scope", listOf("projects:read"))
+                .claim("scope", scopes)
                 .apply { audience?.let { audience(it) } }
                 .build()
         val header = JwsHeader.with(SignatureAlgorithm.ES256).keyId(signingKey.keyID).build()
