@@ -7,6 +7,7 @@ spring:
         jwt:
           issuer-uri: http://localhost:9001
           jws-algorithms: ES256
+          audiences: http://localhost:8081
 
 server:
   port: 8081
