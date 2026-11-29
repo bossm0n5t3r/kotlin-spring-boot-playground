@@ -52,10 +52,13 @@ class JwtConfigurationTest {
     private fun encode(
         jwkSource: JWKSource<SecurityContext>,
         algorithm: SignatureAlgorithm = JWT_SIGNATURE_ALGORITHM,
-    ): String =
-        NimbusJwtEncoder(jwkSource)
-            .encode(JwtEncoderParameters.from(JwsHeader.with(algorithm).build(), claims()))
+        typ: String? = ACCESS_TOKEN_TYPE,
+    ): String {
+        val header = JwsHeader.with(algorithm).apply { typ?.let { type(it) } }.build()
+        return NimbusJwtEncoder(jwkSource)
+            .encode(JwtEncoderParameters.from(header, claims()))
             .tokenValue
+    }
 
     private fun registeredClient(audience: String?): RegisteredClient =
         RegisteredClient.withId(Uuid.random().toHexDashString())
@@ -109,6 +112,16 @@ class JwtConfigurationTest {
     }
 
     @Test
+    fun jwtDecoder_throws_BadJwtException_if_typ_is_jwt() {
+        assertFailsWith<BadJwtException> { jwtDecoder.decode(encode(jwkSource, typ = "JWT")) }
+    }
+
+    @Test
+    fun jwtDecoder_throws_BadJwtException_if_typ_is_missing() {
+        assertFailsWith<BadJwtException> { jwtDecoder.decode(encode(jwkSource, typ = null)) }
+    }
+
+    @Test
     fun jwtDecoder_throws_BadJwtException_if_signed_with_other_key() {
         val token = encode(JwtConfiguration().jwkSource())
 
@@ -137,6 +150,15 @@ class JwtConfigurationTest {
     }
 
     @Test
+    fun jwtTokenCustomizer_sets_at_jwt_type_on_access_token() {
+        val context = encodingContext(OAuth2TokenType.ACCESS_TOKEN)
+
+        configuration.jwtTokenCustomizer().customize(context)
+
+        assertEquals(ACCESS_TOKEN_TYPE, context.jwsHeader.build().type)
+    }
+
+    @Test
     fun jwtTokenCustomizer_replaces_access_token_audience_with_client_setting() {
         val context = encodingContext(OAuth2TokenType.ACCESS_TOKEN)
 
@@ -156,6 +178,7 @@ class JwtConfigurationTest {
         val claims = context.claims.build()
         assertEquals(listOf("test-rest-client"), claims.audience)
         assertNull(claims.getClaim<String>("client_id"))
+        assertNull(context.jwsHeader.build().type)
     }
 
     @Test

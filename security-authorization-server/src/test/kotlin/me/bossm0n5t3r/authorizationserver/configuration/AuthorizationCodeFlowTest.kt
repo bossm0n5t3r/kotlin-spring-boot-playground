@@ -165,6 +165,7 @@ class AuthorizationCodeFlowTest {
         val jwt = jwtDecoder.decode(JsonPath.read(body, "$.access_token"))
 
         assertEquals("ES256", jwt.headers["alg"])
+        assertEquals(ACCESS_TOKEN_TYPE, jwt.headers["typ"])
         assertEquals(ISSUER, jwt.issuer.toString())
         assertEquals(USERNAME, jwt.subject)
         assertEquals(listOf(clientProperties.rest.audience), jwt.audience)

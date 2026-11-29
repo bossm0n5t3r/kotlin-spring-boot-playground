@@ -63,7 +63,7 @@ Issuer는 `http://localhost:9001`입니다. `localhost`와 `127.0.0.1`은 서로
 
 | 항목                   | 값                                                          |
 |:-----------------------|:------------------------------------------------------------|
-| 형식                   | JWT, `alg=ES256` (P-256)                                    |
+| 형식                   | JWT, `alg=ES256` (P-256), `typ=at+jwt` (RFC 9068)           |
 | Access Token 유효시간  | 5분 (기본값)                                                |
 | Authorization Code     | 5분 (기본값), 한 번만 사용 가능                             |
 | Refresh Token/ID Token | 발급하지 않음                                               |
@@ -131,7 +131,7 @@ Linux `xdg-open`). Scope를 생략하면 `projects:read`만 요청합니다.
 5. 스크립트 출력을 확인합니다.
    - `state matches`: 돌아온 `state`가 보낸 값과 같습니다.
    - Token 응답의 `scope`가 `projects:read`입니다. Client Secret은 보내지 않습니다.
-   - JWT 헤더의 `alg`가 `ES256`이고, `kid ... is published in /oauth2/jwks`가 출력됩니다.
+   - JWT 헤더의 `alg`가 `ES256`, `typ`이 `at+jwt`이고, `kid ... is published in /oauth2/jwks`가 출력됩니다.
    - 마지막에 같은 code를 다시 보내 `{"error":"invalid_grant"}`가 반환됩니다.
 6. `http://localhost:9001/` 을 열면 `playground-rest-client projects:read`가 표시됩니다.
 
@@ -186,7 +186,8 @@ Linux `xdg-open`). Scope를 생략하면 `projects:read`만 요청합니다.
 
 ## 제한사항
 
-- `aud`는 토큰 발급 마지막 단계에서 Client 등록 값 하나로 덮어씁니다. 따라서 `resource` 파라미터로는 `aud`를 바꿀 수 없습니다. MCP 전용 Audience와 `resource` 검증은 MCP 서버를 붙이는 단계에서 다룹니다.
+- `aud`는 토큰 발급 마지막 단계에서 Client 등록 값 하나로 덮어씁니다.
+  - 따라서 `resource` 파라미터로는 `aud`를 바꿀 수 없습니다. MCP 전용 Audience와 `resource` 검증은 MCP 서버를 붙이는 단계에서 다룹니다.
 - Metadata는 등록된 Client와 관계없이 프레임워크가 지원하는 기능을 광고합니다. `grant_types_supported`에 `client_credentials`, `refresh_token`,
   token exchange가 포함되고, `token_endpoint_auth_methods_supported`에는 Public Client가 쓰는 `none`이 없습니다.
 - OIDC(ID Token, UserInfo, `/.well-known/openid-configuration`)는 켜지 않았습니다.
