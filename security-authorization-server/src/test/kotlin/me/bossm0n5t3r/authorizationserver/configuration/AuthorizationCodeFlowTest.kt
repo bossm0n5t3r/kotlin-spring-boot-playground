@@ -88,29 +88,47 @@ class AuthorizationCodeFlowTest {
 
     /** Returns a new code, approving the consent page if the user has not consented yet. */
     private fun authorizationCode(): String {
-        val response =
-            mockMvc
-                .get(authorizationUri()) {
-                    accept = MediaType.TEXT_HTML
-                    with(user(USERNAME))
-                }
-                .andReturn()
-                .response
+        val authorizationRedirect =
+            URI(
+                assertNotNull(
+                    mockMvc
+                        .get(authorizationUri()) {
+                            accept = MediaType.TEXT_HTML
+                            with(user(USERNAME))
+                        }
+                        .andReturn()
+                        .response
+                        .redirectedUrl,
+                ),
+            )
         val location =
-            response.redirectedUrl
-                ?: mockMvc
-                    .post("/oauth2/authorize") {
-                        param("client_id", clientId)
-                        param("state", consentState(response.contentAsString))
-                        param("scope", SCOPE)
-                        with(user(USERNAME))
-                    }
-                    .andReturn()
-                    .response
-                    .redirectedUrl
+            if (authorizationRedirect.path == CONSENT_PAGE_URI) {
+                approveConsent(authorizationRedirect)
+            } else {
+                authorizationRedirect.toString()
+            }
         val parameters =
             UriComponentsBuilder.fromUriString(assertNotNull(location)).build().queryParams
         return assertNotNull(parameters.getFirst("code"))
+    }
+
+    private fun approveConsent(consentPageUri: URI): String? {
+        val page =
+            mockMvc
+                .get(consentPageUri) { with(user(USERNAME)) }
+                .andReturn()
+                .response
+                .contentAsString
+        return mockMvc
+            .post("/oauth2/authorize") {
+                param("client_id", clientId)
+                param("state", consentState(page))
+                param("scope", SCOPE)
+                with(user(USERNAME))
+            }
+            .andReturn()
+            .response
+            .redirectedUrl
     }
 
     private fun consentState(page: String): String =

@@ -1,11 +1,13 @@
 package me.bossm0n5t3r.authorizationserver.configuration
 
 import java.net.URI
-import org.hamcrest.Matchers.containsString
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
 import org.springframework.test.web.servlet.MockMvc
@@ -48,16 +50,19 @@ class AuthorizationServerSecurityFilterChainTest {
     }
 
     @Test
-    fun authorize_returns_consent_page_if_user_is_authenticated() {
-        mockMvc
-            .get(authorizationUri()) {
-                accept = MediaType.TEXT_HTML
-                with(user("alice"))
-            }
-            .andExpect {
-                status { isOk() }
-                content { string(containsString("Consent required")) }
-            }
+    fun authorize_redirects_to_consent_page_if_user_is_authenticated() {
+        val response =
+            mockMvc
+                .get(authorizationUri()) {
+                    accept = MediaType.TEXT_HTML
+                    with(user("alice"))
+                }
+                .andReturn()
+                .response
+
+        assertEquals(HttpStatus.FOUND.value(), response.status)
+        val location = URI(assertNotNull(response.redirectedUrl))
+        assertEquals(CONSENT_PAGE_URI, location.path)
     }
 
     @Test

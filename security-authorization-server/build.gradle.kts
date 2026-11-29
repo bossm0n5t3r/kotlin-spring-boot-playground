@@ -19,6 +19,9 @@ dependencies {
     implementation(libs.spring.boot.starter.security.oauth2.authorization.server)
     implementation(libs.kotlin.reflect)
 
+    // kotlinx.html
+    implementation(libs.kotlinx.html.jvm)
+
     // Test
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.starter.webmvc.test)

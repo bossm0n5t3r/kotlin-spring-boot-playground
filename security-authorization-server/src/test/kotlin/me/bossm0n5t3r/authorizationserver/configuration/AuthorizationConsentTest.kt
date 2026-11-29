@@ -1,11 +1,11 @@
 package me.bossm0n5t3r.authorizationserver.configuration
 
 import java.net.URI
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import org.hamcrest.Matchers.containsString
-import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -54,8 +54,9 @@ class AuthorizationConsentTest {
             .build()
             .toUri()
 
-    private fun requestConsentState(username: String, scope: String): String {
-        val page =
+    /** Follows the authorization endpoint's redirect and returns the rendered consent page. */
+    private fun requestConsentPage(username: String, scope: String): String {
+        val location =
             mockMvc
                 .get(authorizationUri(scope)) {
                     accept = MediaType.TEXT_HTML
@@ -63,9 +64,26 @@ class AuthorizationConsentTest {
                 }
                 .andReturn()
                 .response
-                .contentAsString
+                .redirectedUrl
+        val consentPageUri = URI(assertNotNull(location))
+        assertEquals(CONSENT_PAGE_URI, consentPageUri.path)
+        return mockMvc
+            .get(consentPageUri) { with(user(username)) }
+            .andExpect { status { isOk() } }
+            .andReturn()
+            .response
+            .contentAsString
+    }
+
+    private fun requestConsentState(username: String, scope: String): String {
+        val page = requestConsentPage(username, scope)
         val state = assertNotNull(CONSENT_STATE_INPUT.find(page)).groupValues[1]
         return HtmlUtils.htmlUnescape(state)
+    }
+
+    private fun storedScopes(username: String): Set<String>? {
+        val client = assertNotNull(registeredClientRepository.findByClientId(clientId))
+        return authorizationConsentService.findById(client.id, username)?.scopes
     }
 
     private fun submitConsent(username: String, consentState: String, vararg scopes: String) =
@@ -90,19 +108,86 @@ class AuthorizationConsentTest {
 
     @Test
     fun authorize_shows_only_requested_scopes_on_consent_page() {
+        val page = requestConsentPage("alice", "projects:read projects:write")
+
+        assertContains(page, """value="projects:read"""")
+        assertContains(page, """value="projects:write"""")
+        assertFalse(page.contains("projects:delete"))
+    }
+
+    @Test
+    fun consentPage_posts_client_id_and_state_to_authorization_endpoint() {
+        val page = requestConsentPage("alice", "projects:read")
+
+        assertContains(page, """<form action="/oauth2/authorize" method="post">""")
+        assertContains(page, """name="client_id" value="$clientId"""")
+        assertNotNull(CONSENT_STATE_INPUT.find(page))
+    }
+
+    @Test
+    fun consentPage_lists_scopes_in_display_order() {
+        val page = requestConsentPage("alice", "projects:delete projects:read projects:write")
+
+        val scopes =
+            Regex("""name="scope" value="([^"]+)"""").findAll(page).map { it.groupValues[1] }
+        assertEquals(listOf("projects:read", "projects:write", "projects:delete"), scopes.toList())
+    }
+
+    @Test
+    fun consentPage_marks_delete_scope_as_dangerous() {
+        val page = requestConsentPage("alice", "projects:delete")
+
+        assertContains(page, """class="scope-item dangerous"""")
+        assertContains(page, "Permanently delete your projects")
+    }
+
+    @Test
+    fun consentPage_shows_previously_approved_scopes_without_submitting_them() {
+        val username = "upgrading-user"
+        submitConsent(username, requestConsentState(username, "projects:read"), "projects:read")
+
+        val page = requestConsentPage(username, "projects:read projects:write")
+
+        assertContains(page, """value="projects:write"""")
+        assertFalse(page.contains("""value="projects:read""""))
+        assertContains(page, "Already approved")
+    }
+
+    @Test
+    fun consent_keeps_previously_approved_scopes_if_user_approves_more() {
+        val username = "re-consenting-user"
+        submitConsent(username, requestConsentState(username, "projects:read"), "projects:read")
+
+        val consentState = requestConsentState(username, "projects:read projects:write")
+        submitConsent(username, consentState, "projects:write")
+
+        assertEquals(setOf("projects:read", "projects:write"), storedScopes(username))
+    }
+
+    @Test
+    fun consentPage_redirects_to_login_if_unauthenticated() {
         mockMvc
-            .get(authorizationUri("projects:read projects:write")) {
-                accept = MediaType.TEXT_HTML
-                with(user("alice"))
+            .get(CONSENT_PAGE_URI) {
+                param("client_id", clientId)
+                param("scope", "projects:read")
+                param("state", "consent-state")
             }
             .andExpect {
-                status { isOk() }
-                content {
-                    string(containsString("""value="projects:read""""))
-                    string(containsString("""value="projects:write""""))
-                    string(not(containsString("""value="projects:delete"""")))
-                }
+                status { is3xxRedirection() }
+                redirectedUrl("/login")
             }
+    }
+
+    @Test
+    fun consentPage_returns_400_if_client_is_unknown() {
+        mockMvc
+            .get(CONSENT_PAGE_URI) {
+                param("client_id", "unknown-client")
+                param("scope", "projects:read")
+                param("state", "consent-state")
+                with(user("alice"))
+            }
+            .andExpect { status { isBadRequest() } }
     }
 
     @Test
@@ -141,8 +226,7 @@ class AuthorizationConsentTest {
         val parameters = redirectParameters(response.redirectedUrl)
         assertEquals("access_denied", parameters["error"])
         assertNull(parameters["code"])
-        val client = assertNotNull(registeredClientRepository.findByClientId(clientId))
-        assertNull(authorizationConsentService.findById(client.id, "rejecting-user"))
+        assertNull(storedScopes("rejecting-user"))
     }
 
     @Test

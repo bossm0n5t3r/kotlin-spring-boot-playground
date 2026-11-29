@@ -4,12 +4,13 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.annotation.Order
 import org.springframework.http.MediaType
-import org.springframework.security.config.Customizer
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher
+
+const val CONSENT_PAGE_URI = "/oauth2/consent"
 
 @Configuration
 @EnableWebSecurity
@@ -21,6 +22,9 @@ class SecurityConfiguration {
         http
             .oauth2AuthorizationServer { authorizationServer ->
                 http.securityMatcher(authorizationServer.endpointsMatcher)
+                authorizationServer.authorizationEndpoint { endpoint ->
+                    endpoint.consentPage(CONSENT_PAGE_URI)
+                }
             }
             .authorizeHttpRequests { authorize -> authorize.anyRequest().authenticated() }
             // Browser requests to the authorization endpoint go to the login page; other
@@ -40,7 +44,11 @@ class SecurityConfiguration {
     @Order(2)
     fun defaultSecurityFilterChain(http: HttpSecurity): SecurityFilterChain =
         http
-            .authorizeHttpRequests { authorize -> authorize.anyRequest().authenticated() }
-            .formLogin(Customizer.withDefaults())
+            .authorizeHttpRequests { authorize ->
+                authorize.requestMatchers("/css/**", "/error").permitAll()
+                authorize.anyRequest().authenticated()
+            }
+            .formLogin { form -> form.loginPage("/login").permitAll() }
+            .logout { logout -> logout.permitAll() }
             .build()
 }
