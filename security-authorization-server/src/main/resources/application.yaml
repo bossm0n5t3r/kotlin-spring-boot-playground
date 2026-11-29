@@ -9,3 +9,11 @@ playground:
   test-users:
     # Fictional local test password shared by alice, bob and admin.
     password: ${PLAYGROUND_TEST_USER_PASSWORD:password}
+  clients:
+    rest:
+      client-id: playground-rest-client
+      redirect-uri: http://127.0.0.1:8080/callback
+      scopes:
+        - projects:read
+        - projects:write
+        - projects:delete
