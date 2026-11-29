@@ -1,6 +1,12 @@
 spring:
   application:
     name: security-resource-server
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:9001
+          jws-algorithms: ES256
 
 server:
   port: 8081
