@@ -68,6 +68,7 @@ class TestAuthorizationServer : AutoCloseable {
         notBefore: Instant = Instant.now(),
         expiresAt: Instant = notBefore.plusSeconds(300),
         signer: Signer = Signer.TRUSTED_ES256,
+        typ: String? = "at+jwt",
     ): String {
         val claims =
             JwtClaimsSet.builder()
@@ -86,7 +87,8 @@ class TestAuthorizationServer : AutoCloseable {
                 Signer.UNTRUSTED_ES256 -> untrustedKey to SignatureAlgorithm.ES256
                 Signer.TRUSTED_RS256 -> rsaKey to SignatureAlgorithm.RS256
             }
-        val header = JwsHeader.with(algorithm).keyId(key.keyID).build()
+        val header =
+            JwsHeader.with(algorithm).keyId(key.keyID).apply { typ?.let { type(it) } }.build()
         return NimbusJwtEncoder(ImmutableJWKSet(JWKSet(key)))
             .encode(JwtEncoderParameters.from(header, claims))
             .tokenValue

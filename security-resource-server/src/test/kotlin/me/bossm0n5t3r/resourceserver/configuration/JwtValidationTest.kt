@@ -105,4 +105,21 @@ class JwtValidationTest {
     fun get_returns_401_if_token_is_malformed() {
         getWithToken("not-a-jwt").andExpectInvalidToken()
     }
+
+    @Test
+    fun get_returns_200_if_typ_is_application_at_jwt() {
+        getWithToken(authorizationServer.accessToken(typ = "application/at+jwt")).andExpect {
+            status { isOk() }
+        }
+    }
+
+    @Test
+    fun get_returns_401_if_typ_is_jwt() {
+        getWithToken(authorizationServer.accessToken(typ = "JWT")).andExpectInvalidToken()
+    }
+
+    @Test
+    fun get_returns_401_if_typ_is_missing() {
+        getWithToken(authorizationServer.accessToken(typ = null)).andExpectInvalidToken()
+    }
 }
