@@ -1,6 +1,8 @@
 package me.bossm0n5t3r.resourceserver.configuration
 
+import java.time.Instant
 import me.bossm0n5t3r.resourceserver.support.TestAuthorizationServer
+import me.bossm0n5t3r.resourceserver.support.TestAuthorizationServer.Signer
 import me.bossm0n5t3r.resourceserver.support.TestAuthorizationServerConfiguration
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Test
@@ -50,5 +52,57 @@ class JwtValidationTest {
         getWithToken(authorizationServer.accessToken(audience = null)).andExpect {
             status { isUnauthorized() }
         }
+    }
+
+    private fun ResultActionsDsl.andExpectInvalidToken() = andExpect {
+        status { isUnauthorized() }
+        header { string("WWW-Authenticate", containsString("error=\"invalid_token\"")) }
+    }
+
+    @Test
+    fun get_returns_401_if_token_is_expired() {
+        // Beyond the default 60 second clock skew.
+        val issuedAt = Instant.now().minusSeconds(600)
+        getWithToken(
+                authorizationServer.accessToken(
+                    notBefore = issuedAt,
+                    expiresAt = Instant.now().minusSeconds(120),
+                ),
+            )
+            .andExpectInvalidToken()
+    }
+
+    @Test
+    fun get_returns_401_if_token_is_not_yet_valid() {
+        getWithToken(authorizationServer.accessToken(notBefore = Instant.now().plusSeconds(120)))
+            .andExpectInvalidToken()
+    }
+
+    @Test
+    fun get_returns_401_if_issuer_does_not_match() {
+        getWithToken(authorizationServer.accessToken(issuer = "http://localhost:9001"))
+            .andExpectInvalidToken()
+    }
+
+    @Test
+    fun get_returns_401_if_signed_with_untrusted_key() {
+        getWithToken(authorizationServer.accessToken(signer = Signer.UNTRUSTED_ES256))
+            .andExpectInvalidToken()
+    }
+
+    @Test
+    fun get_returns_401_if_signed_with_rs256_even_though_key_is_published() {
+        getWithToken(authorizationServer.accessToken(signer = Signer.TRUSTED_RS256))
+            .andExpectInvalidToken()
+    }
+
+    @Test
+    fun get_returns_401_if_token_is_unsigned() {
+        getWithToken(authorizationServer.unsignedAccessToken()).andExpectInvalidToken()
+    }
+
+    @Test
+    fun get_returns_401_if_token_is_malformed() {
+        getWithToken("not-a-jwt").andExpectInvalidToken()
     }
 }
