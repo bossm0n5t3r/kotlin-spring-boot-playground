@@ -58,20 +58,43 @@ Project fixture는 `mcp-server`와 같은 모양의 가상 데이터이며 코�
 ## 수동 검증
 
 Authorization Server 스크립트로 Token을 받아 파일에 저장하고, `scripts/call-resource-server.sh`로 Resource Server를 호출합니다.
-`openssl`, `curl`, `jq`가 필요합니다.
+모든 명령은 저장소 루트에서 실행하며 `openssl`, `curl`, `jq`가 필요합니다.
+
+### 1. 서버 실행
+
+```bash
+./gradlew :security-authorization-server:bootRun  # 터미널 A
+./gradlew :security-resource-server:bootRun       # 터미널 B
+```
+
+`http://localhost:9001/login`과 `http://localhost:8081`이 응답하면 준비된 것입니다.
+
+### 2. Access Token 받기
+
+터미널 C에서 실행합니다.
 
 ```bash
 export ACCESS_TOKEN_FILE=$(mktemp)
 ./security-authorization-server/scripts/authorization-code-flow.sh projects:read
+```
+
+1. 스크립트가 인가 URL을 브라우저로 엽니다. 로그인 세션이 섞이지 않도록 시크릿 창을 사용합니다.
+2. `alice` / `password`로 로그인합니다.
+3. 동의 화면에서 `projects:read`를 체크하고 **Approve**를 누릅니다.
+4. 브라우저가 `http://127.0.0.1:8080/callback?code=...&state=...` 로 이동합니다. 이 주소에는 서버가 없어 연결 오류가 나는 것이 정상이며,
+   주소창의 URL을 터미널에 붙여 넣습니다.
+5. `access token saved to ...`가 출력되면 Token이 `ACCESS_TOKEN_FILE`에 저장된 것입니다.
+
+- `ACCESS_TOKEN_FILE`이 있으면 Token 원문을 권한 `600` 파일로 저장합니다. 터미널에는 `<jwt>`로 가려서 출력합니다.
+- 동의 화면과 Scope 선택의 자세한 동작은 `security-authorization-server/README.md`의 수동 검증 절차를 참고합니다.
+
+### 3. Resource Server 호출
+
+```bash
 ./security-resource-server/scripts/call-resource-server.sh
 ```
 
-- Authorization Server 스크립트는 `ACCESS_TOKEN_FILE`이 있으면 Token 원문을 권한 `600` 파일로 저장합니다. 터미널에는 출력하지 않습니다.
-- 브라우저 로그인과 동의는 `security-authorization-server/README.md`의 수동 검증 절차를 따릅니다.
-- `RESOURCE_SERVER` 환경변수로 기본 주소를 바꿀 수 있습니다.
-- Access Token 유효시간은 5분입니다. 만료되면 Token을 다시 받습니다.
-
-스크립트는 다음 요청을 순서대로 보냅니다.
+스크립트는 다음 요청을 순서대로 보내고, 각 요청의 status, Bearer challenge, 응답 본문을 출력합니다.
 
 | 요청                                | `projects:read` Token | `projects:write` Token     |
 |:------------------------------------|:----------------------|:---------------------------|
@@ -83,7 +106,36 @@ export ACCESS_TOKEN_FILE=$(mktemp)
 | `GET /api/me` (Token 없음)          | `401`                 | `401`                      |
 | `GET /api/me` (서명 변조)           | `401` `invalid_token` | `401` `invalid_token`      |
 
-`projects:write` Token은 `authorization-code-flow.sh projects:write`로 받습니다.
+### 4. Scope 부족 확인
+
+`projects:read` 없이 `projects:write`만 가진 Token을 받아 다시 호출합니다. 아직 동의하지 않은 Scope이므로 동의 화면이 다시 나옵니다.
+
+```bash
+./security-authorization-server/scripts/authorization-code-flow.sh projects:write
+./security-resource-server/scripts/call-resource-server.sh
+```
+
+`/api/me`는 `200`이고, `/api/projects`로 시작하는 요청은 모두 `403` `insufficient_scope`이면 정상입니다(위 표의 오른쪽 열).
+
+### curl로 직접 호출
+
+```bash
+TOKEN=$(cat "$ACCESS_TOKEN_FILE")
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/me | jq .
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/projects/project-alpha | jq .
+curl -sI -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/projects/project-alpha  # HEAD
+curl -si http://localhost:8081/api/me                                                         # Token 없음
+```
+
+- `HEAD` 요청도 `GET`과 같은 Scope 규칙을 따릅니다. `projects:write` Token으로 보내면 `403`입니다.
+- 이 방식은 Token이 명령 인자로 넘어가 프로세스 목록에 보일 수 있습니다. 스크립트는 헤더를 파일로 넘겨 이를 피합니다.
+
+### 주의할 점
+
+- Access Token 유효시간은 5분입니다. `401` `invalid_token`이 나오면 2단계를 다시 실행합니다.
+- Authorization Server를 재시작하면 서명 키가 새로 만들어지므로 Token을 다시 받습니다.
+- `RESOURCE_SERVER` 환경변수로 Resource Server 주소를 바꿀 수 있습니다. 예: `RESOURCE_SERVER=http://localhost:18081`
+- 서버 없이 자동 테스트만 실행하려면 [테스트](#테스트) 섹션을 참고합니다.
 
 ## 검증 결과
 
@@ -136,3 +188,13 @@ export ACCESS_TOKEN_FILE=$(mktemp)
   - JwtDecoder를 mock으로 바꾸지 않으므로 issuer discovery, 서명, 알고리즘, `typ`, audience 검증을 실제로 거칩니다.
   - `TestAuthorizationServerConfiguration`을 import하는 테스트 클래스는 Spring context와 가짜 Authorization Server를 공유합니다.
 - MockMvc는 `/error` ERROR dispatch를 재현하지 않으므로 `ErrorDispatchTest`만 실제 포트로 서버를 띄웁니다.
+
+## 참고 문서
+
+- [RFC 6750 — Bearer Token Usage](https://www.rfc-editor.org/rfc/rfc6750)
+- [RFC 7519 — JWT](https://www.rfc-editor.org/rfc/rfc7519)
+- [RFC 9068 — JWT Access Token Profile](https://www.rfc-editor.org/rfc/rfc9068)
+- [RFC 8414 — Authorization Server Metadata](https://www.rfc-editor.org/rfc/rfc8414)
+- [RFC 9728 — Protected Resource Metadata](https://www.rfc-editor.org/rfc/rfc9728)
+- [Spring Security Resource Server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/index.html)
+- [Spring Security Resource Server JWT](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html)

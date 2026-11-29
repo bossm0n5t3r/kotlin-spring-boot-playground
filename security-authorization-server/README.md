@@ -203,3 +203,14 @@ Linux `xdg-open`). Scope를 생략하면 `projects:read`만 요청합니다.
 
 `AuthorizationCodeFlowTest`는 `Instant.now()`를 `mockkStatic`으로 고정해서 code 만료를 검증합니다. 이를 위해 테스트 JVM에
 `--add-opens java.base/java.time=ALL-UNNAMED`를 추가했습니다.
+
+## 참고 문서
+
+- [RFC 6749 — OAuth 2.0](https://www.rfc-editor.org/rfc/rfc6749)
+- [RFC 7636 — PKCE](https://www.rfc-editor.org/rfc/rfc7636)
+- [RFC 8414 — Authorization Server Metadata](https://www.rfc-editor.org/rfc/rfc8414)
+- [RFC 7517 — JWK](https://www.rfc-editor.org/rfc/rfc7517)
+- [RFC 9068 — JWT Access Token Profile](https://www.rfc-editor.org/rfc/rfc9068)
+- [RFC 9700 — OAuth Security BCP](https://www.rfc-editor.org/rfc/rfc9700)
+- [Spring Security Authorization Server](https://docs.spring.io/spring-security/reference/servlet/oauth2/authorization-server/index.html)
+- [Authorization Server Protocol Endpoints](https://docs.spring.io/spring-security/reference/servlet/oauth2/authorization-server/protocol-endpoints.html)
