@@ -160,6 +160,8 @@ Linux `xdg-open`). Scope를 생략하면 `projects:read`만 요청합니다.
 - 서버를 재시작하면 동의 내역과 서명 키가 초기화됩니다.
 - 또는 **Sign Out**하거나 새 시크릿 창을 연 뒤, 아직 동의하지 않은 `bob`이나 `admin`으로 로그인합니다.
 - `ISSUER`, `CLIENT_ID`, `REDIRECT_URI` 환경변수로 스크립트의 기본값을 바꿀 수 있습니다.
+- `ACCESS_TOKEN_FILE`을 지정하면 Token 원문을 권한 `600` 파일로 저장합니다.
+  - `security-resource-server/scripts/call-resource-server.sh`가 이 파일을 읽습니다.
 
 ## 검증 결과
 

@@ -5,6 +5,8 @@
 #   scope defaults to projects:read, e.g. ./authorization-code-flow.sh projects:read projects:delete
 #
 # Environment overrides: ISSUER, CLIENT_ID, REDIRECT_URI
+# Set ACCESS_TOKEN_FILE to also save the raw access token there (mode 600) for other scripts,
+# e.g. export ACCESS_TOKEN_FILE=$(mktemp)
 set -euo pipefail
 
 ISSUER=${ISSUER:-http://localhost:9001}
@@ -85,6 +87,12 @@ if [ -z "$ACCESS_TOKEN" ]; then
   exit 1
 fi
 printf '%s' "$TOKEN_RESPONSE" | jq '.access_token = "<jwt>"'
+if [ -n "${ACCESS_TOKEN_FILE:-}" ]; then
+  # umask only applies to new files, so restrict an existing file before writing the token.
+  (umask 077 && : >|"$ACCESS_TOKEN_FILE" && chmod 600 "$ACCESS_TOKEN_FILE" &&
+    printf '%s' "$ACCESS_TOKEN" >|"$ACCESS_TOKEN_FILE")
+  echo "access token saved to $ACCESS_TOKEN_FILE"
+fi
 
 echo
 echo "== 5. Decode the access token"
