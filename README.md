@@ -29,6 +29,8 @@ This is a multi-module Gradle project:
 - **[`jdbc-jpa`](./jdbc-jpa)**: Standard Spring Data JPA integration.
 - **[`kotlin-null-safety`](./kotlin-null-safety)**: Runtime gaps in Kotlin DTO null safety and Bean Validation
   prevention examples, with executable APIs and HTTP integration tests.
+- **[`liquid-kt`](./liquid-kt)**: Blog examples for using the `liquid-kt` Liquid template engine: rendering, variables,
+  filters, control flow, partials, date filter, `LiquidDrop`, render errors, and resource limits.
 - **[`r2dbc-exposed`](./r2dbc-exposed)**: Reactive database access using Exposed with R2DBC.
 - **[`readability4k`](./readability4k)**: Article content extraction API comparing two Readability4K libraries
   (`bossm0n5t3r`, `sermilion`) via `GET /readability4k/{library}`, with an Astro frontend and a Docker Compose deploy
@@ -57,6 +59,7 @@ Each module has its own `main` function:
 - `jdbc-exposed`: `me.bossm0n5t3r.JdbcExposedApplicationKt`
 - `jdbc-jpa`: `me.bossm0n5t3r.JdbcJpaApplicationKt`
 - `kotlin-null-safety`: `me.bossm0n5t3r.nullsafety.KotlinNullSafetyApplicationKt`
+- `liquid-kt`: `me.bossm0n5t3r.liquidkt.LiquidKtApplicationKt`
 - `r2dbc-exposed`: `me.bossm0n5t3r.R2dbcExposedApplicationKt`
 - `readability4k`: `me.bossm0n5t3r.readability4k.Readability4kApplicationKt`
 - `security-mfa-totp`: `me.bossm0n5t3r.mfatotp.SecurityMfaTotpApplicationKt`

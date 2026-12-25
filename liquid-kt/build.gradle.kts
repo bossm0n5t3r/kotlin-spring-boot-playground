@@ -12,9 +12,14 @@ java { toolchain { languageVersion = JavaLanguageVersion.of(libs.versions.jdk.ge
 
 repositories { mavenCentral() }
 
-dependencies { testImplementation(libs.kotlin.test.junit5) }
+dependencies {
+    implementation(libs.liquid.kt)
 
-application { mainClass.set("me.bossm0n5t3r.liquidkt.HelloWorldKt") }
+    testImplementation(libs.kotlin.test.junit5)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+application { mainClass.set("me.bossm0n5t3r.liquidkt.LiquidKtApplicationKt") }
 
 kotlin { compilerOptions { freeCompilerArgs.addAll("-Xjsr305=strict") } }
 

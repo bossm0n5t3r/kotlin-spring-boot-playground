@@ -28,6 +28,9 @@ spring-ai = "2.1.0"
 readability4k-bossm0n5t3r = "1.2.0"
 readability4k-sermilion = "0.3.2"
 
+# liquid-kt
+liquid-kt = "0.1.0"
+
 [plugins]
 # Kotlin JVM Gradle plugin
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
@@ -138,3 +141,6 @@ spring-ai-starter-mcp-server-webmvc = { module = "org.springframework.ai:spring-
 
 readability4k-bossm0n5t3r = { module = "com.m0n5t3r.boss:readability4k", version.ref = "readability4k-bossm0n5t3r" }
 readability4k-sermilion = { module = "com.github.Sermilion.readability4k:readability4k", version.ref = "readability4k-sermilion" }
+
+# liquid-kt
+liquid-kt = { module = "com.m0n5t3r.boss:liquid-kt", version.ref = "liquid-kt" }
